@@ -9,21 +9,23 @@ The project calls [`NumpyEmeans` from Faiss](https://github.com/facebookresearch
 Python 3.10+ is required; the pinned Windows packages were tested with Python 3.13. Create an environment outside the project directory if you want to keep the source tree free of generated files:
 
 ```powershell
-python -m venv $env:TEMP\emeans-env
-& $env:TEMP\emeans-env\Scripts\python.exe -m pip install -r requirements.txt
-& $env:TEMP\emeans-env\Scripts\python.exe -B benchmark.py --serve
+$envPath = Join-Path $env:TEMP 'emeans-env'
+python -m venv $envPath
+$python = Join-Path $envPath 'Scripts\python.exe'
+& $python -m pip install -r requirements.txt
+& $python -B benchmark.py --serve
 ```
 
 Open http://127.0.0.1:8881/ and keep the command running. Stop it with Ctrl+C. The server binds only to the loopback interface and serves the generated output directory. `artifacts/index.html` can also be opened directly. `artifacts/results.json` contains the measured numbers and the resolved native training recipe.
 
-On Linux/macOS, use the virtual environment's `bin/python` executable. No API key, downloaded dataset, model weights or network connection is needed after installing dependencies.
+In the following PowerShell examples, `$python` points to the interpreter set above. On Linux or macOS, run the same arguments with the virtual environment’s `bin/python` executable. No API key, downloaded dataset, model weights or network connection is needed after installing dependencies.
 
 ### Native CPU quickstart
 
 ```powershell
-python -B quickstart.py
+& $python -B quickstart.py
 # Smaller smoke run:
-python -B quickstart.py --samples 2000 --new-samples 500 --dimension 8 --clusters 10
+& $python -B quickstart.py --samples 2000 --new-samples 500 --dimension 8 --clusters 10
 ```
 
 The default matches this complete native flow, with seeded input generation for repeatability:
@@ -45,8 +47,8 @@ distances, new_labels = em.assign(x_new)
 ### Change the comparison
 
 ```powershell
-python -B benchmark.py --samples 20000 --dimension 32 --clusters 32 --epochs 2.5 --lloyd-epochs 25 --seed 11 --threads 1 --output artifacts
-python -B -m unittest -v
+& $python -B benchmark.py --samples 20000 --dimension 32 --clusters 32 --epochs 2.5 --lloyd-epochs 25 --seed 11 --threads 1 --output artifacts
+& $python -B -m unittest -v
 ```
 
 `--epochs` accepts finite values of at least 1, including fractional passes. `--lloyd-epochs` is an integer. Both algorithms see all rows, with no training subsampling, and start from an identical sampled centroid array. Native e-means selects its batch size and initial EMA step through its own scaling rules. Faiss can revive underused clusters during training. The report records the actual recipe and revival count.
@@ -62,21 +64,7 @@ python -B -m unittest -v
 | `requirements.txt` | Pins the native CPU engine and NumPy. |
 | `.gitignore` | Excludes environments, caches, arrays and generated reports. |
 
-```mermaid
-flowchart LR
-    A[Seeded synthetic mixture] --> B[Training data]
-    A --> C[Independent held-out data]
-    B --> D[Shared initial centroids]
-    D --> E[Faiss NumpyEmeans]
-    D --> F[Faiss Lloyd k-means]
-    B --> E
-    B --> F
-    E --> G[Exact final L2 assignment]
-    F --> G
-    C --> G
-    G --> H[Measured JSON and HTML report]
-    H --> I[Local browser preview]
-```
+![e-means clustering benchmark workflow from Seeded synthetic mixture to Local browser preview](docs/architecture.svg)
 
 ## Interpreting the results
 
